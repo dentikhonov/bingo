@@ -18,6 +18,7 @@
     }
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body {
     margin: 0; background: var(--bg); color: var(--text);
     font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -43,7 +44,7 @@
   button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
   button:disabled { opacity: .5; cursor: default; }
   .hint { font-size: 13px; color: var(--muted); margin: 0; }
-  .status { min-height: 1.4em; margin: 12px 0; font-size: 14px; color: var(--muted); }
+  .status { overflow-wrap: anywhere; min-height: 1.4em; margin: 12px 0; font-size: 14px; color: var(--muted); }
   .status.error { color: var(--error); }
   .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
   .toolbar .spacer { flex: 1; }
@@ -92,10 +93,13 @@
              placeholder="https://docs.google.com/spreadsheets/d/.../edit#gid=0">
     </label>
     <div class="row">
-      <label class="num">Сетка N×N
-        <input type="number" id="size" min="2" max="10" value="5">
+      <label class="num">Столбцов
+        <input type="number" id="cols" min="2" max="10" value="5" required>
       </label>
-      <label class="check"><input type="checkbox" id="free" checked> Свободная клетка в центре</label>
+      <label class="num">Строк
+        <input type="number" id="rows" min="2" max="10" value="5" required>
+      </label>
+      <label class="check"><input type="checkbox" id="free" checked> <span id="freeText">Свободная клетка в центре</span></label>
       <label class="check"><input type="checkbox" id="skipHeader"> Первая строка — заголовок</label>
       <button type="submit" id="loadBtn">Собрать карточку</button>
     </div>
@@ -109,7 +113,9 @@
       <button type="button" class="secondary" id="shuffleBtn">Новая карточка</button>
       <button type="button" class="secondary" id="clearBtn">Снять отметки</button>
       <span class="spacer"></span>
-      <button type="button" class="secondary" id="shareBtn">Скопировать ссылку</button>
+      <button type="button" class="secondary" id="ownBtn" hidden>Собрать свою</button>
+      <button type="button" class="secondary" id="shareBtn">Ссылка на случайную</button>
+      <button type="button" id="cardLinkBtn">Ссылка на эту карточку</button>
     </div>
     <div class="banner" id="banner">БИНГО!</div>
     <div class="grid" id="grid"></div>
@@ -124,7 +130,15 @@
   const STORE_KEY = 'bingo-state-v1';
 
   let words = [];      // все слова из таблицы
-  let state = null;    // { sheetUrl, size, free, cells: [], marked: [] }
+  let state = null;    // { sheetUrl, cols, rows, free, skipHeader, cells: [], marked: [] }
+  let sharedKey = null; // ключ отметок, если открыта готовая карточка по ссылке
+
+  const clampSize = (v) => Math.min(10, Math.max(2, parseInt(v, 10) || 5));
+  // «5x7» → столбцы и строки; старый формат «5» → 5×5
+  function parseSize(v) {
+    const [c, r] = String(v || '5').toLowerCase().split('x');
+    return { cols: clampSize(c), rows: clampSize(r ?? c) };
+  }
 
   function setStatus(msg, isError = false) {
     statusEl.textContent = msg;
@@ -187,35 +201,88 @@
     return a;
   }
 
-  function buildCard(size, free) {
-    const total = size * size;
-    const hasFree = free && size % 2 === 1;
+  // Центральная клетка есть, только если обе стороны нечётные
+  const canHaveFree = (cols, rows) => cols % 2 === 1 && rows % 2 === 1;
+
+  function buildCard(cols, rows, free) {
+    const total = cols * rows;
+    const hasFree = free && canHaveFree(cols, rows);
     const need = hasFree ? total - 1 : total;
     if (words.length < need) {
-      throw new Error(`В таблице ${words.length} уникальных строк, а для сетки ${size}×${size} нужно ${need}. Уменьшите размер или добавьте слова.`);
+      throw new Error(`В таблице ${words.length} уникальных строк, а для сетки ${cols}×${rows} нужно ${need}. Уменьшите размер или добавьте слова.`);
     }
     const picked = shuffle(words).slice(0, need);
-    const center = Math.floor(total / 2);
-    if (hasFree) picked.splice(center, 0, FREE);
-    const marked = picked.map((w) => w === FREE);
-    return { cells: picked, marked };
+    if (hasFree) picked.splice(Math.floor(total / 2), 0, FREE);
+    return { cells: picked, marked: picked.map((w) => w === FREE) };
   }
 
-  function winningLines(size, marked) {
+  function winningLines(cols, rows, marked) {
+    const range = (n) => [...Array(n).keys()];
     const lines = [];
-    for (let r = 0; r < size; r++) lines.push([...Array(size)].map((_, c) => r * size + c));
-    for (let c = 0; c < size; c++) lines.push([...Array(size)].map((_, r) => r * size + c));
-    lines.push([...Array(size)].map((_, i) => i * size + i));
-    lines.push([...Array(size)].map((_, i) => i * size + (size - 1 - i)));
+    for (const r of range(rows)) lines.push(range(cols).map((c) => r * cols + c));
+    for (const c of range(cols)) lines.push(range(rows).map((r) => r * cols + c));
+    // Диагонали из угла в угол есть только у квадратной сетки
+    if (cols === rows) {
+      lines.push(range(cols).map((i) => i * cols + i));
+      lines.push(range(cols).map((i) => i * cols + (cols - 1 - i)));
+    }
     return lines.filter((l) => l.every((i) => marked[i]));
   }
 
+  // --- Карточка внутри ссылки (#card=...) ---
+  // Кириллица кодируется одним байтом, чтобы ссылка была вдвое короче.
+  function packText(text) {
+    let bin = '';
+    for (let i = 0; i < text.length; i++) {
+      const c = text.charCodeAt(i);
+      if (c < 0x80) bin += String.fromCharCode(c);
+      else if (c >= 0x400 && c < 0x460) bin += String.fromCharCode(c - 0x400 + 0x80);
+      else bin += String.fromCharCode(0xff, c >> 8, c & 0xff);
+    }
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function unpackText(code) {
+    const bin = atob(code.replace(/-/g, '+').replace(/_/g, '/'));
+    let out = '';
+    for (let i = 0; i < bin.length; i++) {
+      const b = bin.charCodeAt(i);
+      if (b < 0x80) out += bin[i];
+      else if (b < 0xe0) out += String.fromCharCode(b - 0x80 + 0x400);
+      else { out += String.fromCharCode((bin.charCodeAt(i + 1) << 8) | bin.charCodeAt(i + 2)); i += 2; }
+    }
+    return out;
+  }
+
+  function encodeCard({ cols, rows, cells }) {
+    const hasFree = cells.includes(FREE);
+    const body = cells.filter((w) => w !== FREE).map((w) => w.replace(/\s+/g, ' ')).join('\n');
+    // Длина текста нужна, чтобы заметить обрезанную ссылку
+    return packText(`${cols}x${rows}x${hasFree ? 1 : 0}x${body.length}\n${body}`);
+  }
+
+  function decodeCard(code) {
+    try {
+      const text = unpackText(code);
+      const nl = text.indexOf('\n');
+      const head = text.slice(0, nl).match(/^(\d+)x(\d+)x([01])x(\d+)$/);
+      const body = text.slice(nl + 1);
+      if (!head || body.length !== +head[4]) return null;
+      const cols = +head[1], rows = +head[2], free = head[3] === '1';
+      if ([cols, rows].some((n) => n < 2 || n > 10)) return null;
+      const cells = body.split('\n');
+      if (free) cells.splice(Math.floor(cols * rows / 2), 0, FREE);
+      if (cells.length !== cols * rows) return null;
+      return { cols, rows, free, cells };
+    } catch { return null; }
+  }
+
   function render() {
-    const { size, cells, marked } = state;
-    grid.style.gridTemplateColumns = `repeat(${size}, minmax(0, 1fr))`;
+    const { cols, rows, cells, marked } = state;
+    grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
     // размер шрифта подстраиваем под размер сетки
-    grid.style.setProperty('--fs', `${Math.max(10, 26 - size * 2.2)}px`);
-    const wins = new Set(winningLines(size, marked).flat());
+    grid.style.setProperty('--fs', `${Math.max(10, 26 - cols * 2.2)}px`);
+    const wins = new Set(winningLines(cols, rows, marked).flat());
     grid.replaceChildren(...cells.map((text, i) => {
       const el = document.createElement('div');
       el.className = 'cell';
@@ -235,31 +302,46 @@
   }
 
   function save() {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...state, words })); } catch {}
+    try {
+      if (sharedKey) localStorage.setItem(sharedKey, JSON.stringify(state.marked));
+      else localStorage.setItem(STORE_KEY, JSON.stringify({ ...state, words }));
+    } catch {}
   }
 
   function load() {
-    try { return JSON.parse(localStorage.getItem(STORE_KEY)); } catch { return null; }
+    try {
+      const s = JSON.parse(localStorage.getItem(STORE_KEY));
+      if (s && s.size && !s.cols) s.cols = s.rows = s.size; // карточка из прежней версии
+      return s;
+    } catch { return null; }
   }
 
   function syncUrl() {
     const p = new URLSearchParams();
     p.set('sheet', state.sheetUrl);
-    p.set('size', state.size);
+    p.set('size', `${state.cols}x${state.rows}`);
     if (!state.free) p.set('free', '0');
     if (state.skipHeader) p.set('header', '1');
     history.replaceState(null, '', `?${p}`);
   }
 
+  function updateFree() {
+    const ok = canHaveFree(clampSize($('cols').value), clampSize($('rows').value));
+    $('free').disabled = !ok;
+    $('freeText').textContent = ok ? 'Свободная клетка в центре' : 'Без свободной клетки: нужны нечётные стороны';
+  }
+
   function readForm() {
-    const size = Math.min(10, Math.max(2, parseInt($('size').value, 10) || 5));
-    $('size').value = size;
-    return { sheetUrl: $('sheetUrl').value.trim(), size, free: $('free').checked, skipHeader: $('skipHeader').checked };
+    const cols = clampSize($('cols').value), rows = clampSize($('rows').value);
+    $('cols').value = cols;
+    $('rows').value = rows;
+    updateFree();
+    return { sheetUrl: $('sheetUrl').value.trim(), cols, rows, free: $('free').checked, skipHeader: $('skipHeader').checked };
   }
 
   function newCard() {
     const opts = readForm();
-    state = { ...opts, ...buildCard(opts.size, opts.free) };
+    state = { ...opts, ...buildCard(opts.cols, opts.rows, opts.free) };
     render(); save(); syncUrl();
   }
 
@@ -297,14 +379,49 @@
     render(); save();
   });
 
-  $('shareBtn').addEventListener('click', async () => {
+  async function copyLink(link, message) {
     try {
-      await navigator.clipboard.writeText(location.href);
-      setStatus('Ссылка скопирована — у каждого по ней будет своя случайная карточка.');
+      await navigator.clipboard.writeText(link);
+      setStatus(message);
     } catch {
-      setStatus(location.href);
+      setStatus(`Скопируйте ссылку вручную: ${link}`);
     }
-  });
+  }
+
+  const pageUrl = () => location.href.split(/[?#]/)[0];
+
+  $('shareBtn').addEventListener('click', () =>
+    copyLink(location.href, 'Ссылка скопирована — у каждого по ней будет своя случайная карточка.'));
+
+  $('cardLinkBtn').addEventListener('click', () =>
+    copyLink(`${pageUrl()}#card=${encodeCard(state)}`, 'Ссылка скопирована — по ней откроется именно эта карточка, без ваших отметок.'));
+
+  $('ownBtn').addEventListener('click', () => { location.href = pageUrl() + '?'; });
+
+  $('cols').addEventListener('input', updateFree);
+  $('rows').addEventListener('input', updateFree);
+  // Другая ссылка на карточку, вставленная в ту же вкладку
+  window.addEventListener('hashchange', () => location.reload());
+
+  // Готовая карточка из ссылки: ни таблица, ни форма не нужны
+  const cardCode = location.hash.match(/^#card=(.*)$/)?.[1];
+  if (cardCode !== undefined) {
+    const card = decodeCard(cardCode);
+    if (card) {
+      sharedKey = `bingo-card:${cardCode}`;
+      let marked = null;
+      try { marked = JSON.parse(localStorage.getItem(sharedKey)); } catch {}
+      if (!Array.isArray(marked) || marked.length !== card.cells.length) marked = card.cells.map((w) => w === FREE);
+      state = { ...card, marked };
+      form.hidden = $('shuffleBtn').hidden = $('shareBtn').hidden = true;
+      $('ownBtn').hidden = false;
+      render();
+      setStatus('Нажимайте на клетки, когда услышите фразу. Отметки сохраняются в этом браузере.');
+    } else {
+      setStatus('Ссылка на карточку повреждена или скопирована не полностью. Попросите прислать её ещё раз.', true);
+    }
+    return;
+  }
 
   // Инициализация: параметры из URL важнее сохранённого состояния
   const params = new URLSearchParams(location.search);
@@ -312,24 +429,28 @@
   const urlSheet = params.get('sheet');
   if (urlSheet) {
     $('sheetUrl').value = urlSheet;
-    $('size').value = params.get('size') || 5;
+    const size = parseSize(params.get('size'));
+    $('cols').value = size.cols;
+    $('rows').value = size.rows;
     $('free').checked = params.get('free') !== '0';
     $('skipHeader').checked = params.get('header') === '1';
   }
   const sameAsSaved = saved && saved.cells && (!urlSheet || (saved.sheetUrl === urlSheet
-    && String(saved.size) === $('size').value && saved.free === $('free').checked));
+    && saved.cols === +$('cols').value && saved.rows === +$('rows').value && saved.free === $('free').checked));
   if (sameAsSaved) {
     words = saved.words || [];
-    state = { sheetUrl: saved.sheetUrl, size: saved.size, free: saved.free, skipHeader: !!saved.skipHeader, cells: saved.cells, marked: saved.marked };
+    state = { sheetUrl: saved.sheetUrl, cols: saved.cols, rows: saved.rows, free: saved.free, skipHeader: !!saved.skipHeader, cells: saved.cells, marked: saved.marked };
     $('sheetUrl').value = state.sheetUrl;
-    $('size').value = state.size;
+    $('cols').value = state.cols;
+    $('rows').value = state.rows;
     $('free').checked = state.free;
     $('skipHeader').checked = state.skipHeader;
-    render(); syncUrl();
+    updateFree(); render(); syncUrl();
     setStatus(`Восстановлена карточка. Слов в пуле: ${words.length}`);
   } else if (urlSheet) {
     form.requestSubmit();
   }
+  updateFree();
 })();
 </script>
 </body>
