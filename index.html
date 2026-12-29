@@ -3,89 +3,95 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Бинго из Google Таблицы</title>
+<title>Новогоднее бинго</title>
 <style>
   :root {
-    --bg: #f6f5f2; --panel: #ffffff; --text: #1d1d1f; --muted: #6e6e73;
-    --border: #d9d6cf; --accent: #e4572e; --accent-soft: #fde3da;
-    --win: #2a9d8f; --win-soft: #d4f1ec; --error: #c0392b;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #151517; --panel: #1f1f22; --text: #f2f2f2; --muted: #9a9aa0;
-      --border: #34343a; --accent: #ff7a50; --accent-soft: #3d2219;
-      --win: #3cc3b2; --win-soft: #16332f; --error: #ff6b5b;
-    }
+    color-scheme: dark;
+    --bg: #0d2136; --bg2: #1b4257; --panel: #17344a; --field: #0d2136; --text: #f7f2e7; --muted: #b4c5cf;
+    --border: #3f6076; --card: #fffaf0; --ink: #1d2b36; --red: #c62839; --green: #1c6347;
+    --gold: #f2c14e; --error: #ffaa9c;
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body {
-    margin: 0; background: var(--bg); color: var(--text);
+    margin: 0; min-height: 100vh; color: var(--text);
+    background: var(--bg) linear-gradient(var(--bg), var(--bg2)) fixed;
     font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
-  main { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
-  h1 { margin: 0 0 16px; font-size: 28px; }
+  #snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .garland { position: relative; height: 40px; background: var(--wire) repeat-x center top; }
+  .garland i { position: absolute; inset: 0; background: var(--bulbs) repeat-x center top; animation: twinkle 2.4s ease-in-out infinite; }
+  .garland i + i { background-image: var(--bulbs2); animation-delay: -1.2s; }
+  @keyframes twinkle { 50% { opacity: .35; } }
+  main { position: relative; max-width: 960px; margin: 0 auto; padding: 12px 16px 48px; }
+  h1 { margin: 0; font: 700 36px/1.15 Georgia, "Times New Roman", serif; }
+  .greeting { margin: 4px 0 16px; color: var(--gold); }
   form.controls {
     background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
     padding: 16px; display: grid; gap: 12px;
   }
   label { display: grid; gap: 4px; font-size: 14px; color: var(--muted); }
   input[type=url], input[type=number] {
-    font: inherit; color: var(--text); background: var(--bg);
+    font: inherit; font-size: 16px; color: var(--text); background: var(--field);
     border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; width: 100%;
   }
+  input[type=checkbox] { accent-color: var(--gold); }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
   .row label.num { width: 110px; }
   .row label.check { display: flex; align-items: center; gap: 8px; color: var(--text); padding-bottom: 10px; }
   button {
-    font: inherit; border: 0; border-radius: 8px; padding: 10px 16px; cursor: pointer;
-    background: var(--accent); color: #fff; font-weight: 600;
+    font: inherit; border: 1px solid transparent; border-radius: 8px; padding: 10px 16px; cursor: pointer;
+    background: var(--red); color: #fff; font-weight: 600;
   }
-  button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  button.secondary { background: var(--panel); color: var(--text); border-color: var(--border); }
+  button:hover { filter: brightness(1.12); }
   button:disabled { opacity: .5; cursor: default; }
   .hint { font-size: 13px; color: var(--muted); margin: 0; }
   .status { overflow-wrap: anywhere; min-height: 1.4em; margin: 12px 0; font-size: 14px; color: var(--muted); }
   .status.error { color: var(--error); }
   .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
-  .toolbar .spacer { flex: 1; }
   .banner {
-    display: none; text-align: center; font-size: 28px; font-weight: 800; letter-spacing: 2px;
-    color: var(--win); margin: 8px 0 12px;
+    display: none; text-align: center; font: 700 34px/1.2 Georgia, "Times New Roman", serif;
+    color: var(--gold); margin: 8px 0 12px;
   }
   .banner.show { display: block; animation: pop .4s ease; }
   @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   .grid { display: grid; gap: 6px; }
   .cell {
-    position: relative; aspect-ratio: 1; background: var(--panel); border: 1px solid var(--border);
-    border-radius: 10px; padding: 6px; display: flex; align-items: center; justify-content: center;
+    aspect-ratio: 1; background: var(--card) center / 84% no-repeat; color: var(--ink);
+    border: 2px solid transparent; border-radius: 10px; display: flex; align-items: center; justify-content: center;
     text-align: center; cursor: pointer; user-select: none; overflow: hidden;
-    font-size: clamp(10px, calc(var(--fs, 16px)), 20px); line-height: 1.15; word-break: break-word; hyphens: auto;
-    transition: background .15s, transform .1s;
+    line-height: 1.15; overflow-wrap: anywhere; transition: background-color .15s, transform .1s;
   }
+  .cell span { width: 88%; }
   .cell:hover { transform: translateY(-1px); }
-  .cell.marked { background: var(--accent-soft); color: var(--muted); }
-  .cell.marked span { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: var(--accent); }
-  .cell.marked::after {
-    content: ""; position: absolute; inset: 18%; border: 3px solid var(--accent);
-    border-radius: 50%; opacity: .55; pointer-events: none;
-  }
-  .cell.free { font-weight: 800; color: var(--accent); }
-  .cell.win { background: var(--win-soft); border-color: var(--win); }
-  .cell.win::after { border-color: var(--win); }
+  .cell.marked { background-color: var(--red); background-image: var(--flake); color: #fff; }
+  .cell.win { background-color: var(--gold); color: var(--ink); }
+  .cell.free { background-color: var(--green); background-image: var(--tree); cursor: default; }
+  .cell.free.win { border-color: var(--gold); }
   @media (max-width: 600px) {
-    h1 { font-size: 22px; }
+    h1 { font-size: 28px; }
     .grid { gap: 4px; }
-    .cell { padding: 3px; border-radius: 6px; }
+    .cell { border-radius: 6px; }
+    .toolbar button { flex: 1 1 40%; padding: 10px 8px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .garland i, .banner.show { animation: none; }
   }
   @media print {
-    form.controls, .toolbar, .status { display: none; }
+    form.controls, .toolbar, .status, #snow, .garland { display: none; }
     body { background: #fff; color: #000; }
+    .cell { border-color: #999; }
   }
 </style>
 </head>
 <body>
+<canvas id="snow" aria-hidden="true"></canvas>
+<div class="garland" aria-hidden="true"><i></i><i></i></div>
 <main>
-  <h1>Бинго</h1>
+  <h1>Новогоднее бинго</h1>
+  <p class="greeting" id="greeting"></p>
 
   <form class="controls" id="form">
     <label>Ссылка на публичную Google Таблицу (слова берутся из колонки A)
@@ -112,10 +118,11 @@
     <div class="toolbar">
       <button type="button" class="secondary" id="shuffleBtn">Новая карточка</button>
       <button type="button" class="secondary" id="clearBtn">Снять отметки</button>
-      <span class="spacer"></span>
       <button type="button" class="secondary" id="ownBtn" hidden>Собрать свою</button>
       <button type="button" class="secondary" id="shareBtn">Ссылка на случайную</button>
-      <button type="button" id="cardLinkBtn">Ссылка на эту карточку</button>
+      <button type="button" class="secondary" id="cardLinkBtn">Ссылка на эту карточку</button>
+      <button type="button" class="secondary" id="fileBtn">Скачать картинку</button>
+      <button type="button" id="copyImgBtn">Скопировать картинку</button>
     </div>
     <div class="banner" id="banner">БИНГО!</div>
     <div class="grid" id="grid"></div>
@@ -132,6 +139,178 @@
   let words = [];      // все слова из таблицы
   let state = null;    // { sheetUrl, cols, rows, free, skipHeader, cells: [], marked: [] }
   let sharedKey = null; // ключ отметок, если открыта готовая карточка по ссылке
+
+  // --- Новогоднее оформление: одни и те же рисунки на странице и на картинке ---
+  const now = new Date();
+  const GREETING = now.getMonth() >= 6
+    ? `С наступающим ${now.getFullYear() + 1}!` : `С Новым ${now.getFullYear()} годом!`;
+  const COLORS = { bg: '#0d2136', bg2: '#1b4257', text: '#f7f2e7', card: '#fffaf0', ink: '#1d2b36',
+    red: '#c62839', green: '#1c6347', gold: '#f2c14e' };
+  const FLAKE = [0, 60, 120, 180, 240, 300].map((deg) => {
+    const p = (r, d) => { const a = (deg + d) * Math.PI / 180; return `${(32 + r * Math.sin(a)).toFixed(1)} ${(32 - r * Math.cos(a)).toFixed(1)}`; };
+    return `M32 32L${p(29, 0)}M${p(24, 22)}L${p(16, 0)}L${p(24, -22)}`;
+  }).join('');
+  const TREE = [ // [цвет, контур] в поле 64×64
+    [COLORS.gold, 'M29 50h6v9h-6z'],
+    [COLORS.card, 'M32 12L43 27H38L48 39H42L53 52H11L22 39H16L26 27H21Z'],
+    [COLORS.gold, 'M32 3l2.2 4.8 5.2.6-3.9 3.5 1.1 5.1-4.6-2.6-4.6 2.6 1.1-5.1-3.9-3.5 5.2-.6z'],
+    [COLORS.red, 'M29 25a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M35 35a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M22 46a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0'],
+  ];
+  const WIRE = 'M0 4Q40 30 80 4Q120 30 160 4';
+  const BULBS = [[20, 14, '#ff5a5f'], [40, 17, '#f2c14e'], [60, 14, '#5fd38d'], [100, 14, '#6ec1ff'], [120, 17, '#ff5a5f'], [140, 14, '#f2c14e']];
+  const bulbPath = ([x, y]) => `M${x - 4} ${y + 7}a4 6 0 1 0 8 0a4 6 0 1 0-8 0`;
+
+  const svgUrl = (w, h, body) => `url("data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`)}")`;
+  const bulbsSvg = (rest) => BULBS.filter((_, i) => i % 2 === rest).map((b) => `<path d="${bulbPath(b)}" fill="${b[2]}"/>`).join('');
+  const css = document.documentElement.style;
+  css.setProperty('--flake', svgUrl(64, 64, `<path d="${FLAKE}" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3" stroke-linecap="round"/>`));
+  css.setProperty('--tree', svgUrl(64, 64, TREE.map(([c, d]) => `<path d="${d}" fill="${c}"/>`).join('')));
+  css.setProperty('--wire', svgUrl(160, 40, `<path d="${WIRE}" fill="none" stroke="#5f8a72" stroke-width="2"/>`));
+  css.setProperty('--bulbs', svgUrl(160, 40, bulbsSvg(0)));
+  css.setProperty('--bulbs2', svgUrl(160, 40, bulbsSvg(1)));
+  $('greeting').textContent = GREETING;
+
+  let snowBurst = () => {};
+  (() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const cv = $('snow'), ctx = cv.getContext('2d');
+    let w, h, flakes = [];
+    const flake = (y, once) => ({ x: Math.random() * w, y, r: 1 + Math.random() * 2.2, v: (once ? 90 : 22) + Math.random() * 40, p: Math.random() * 6.3, once });
+    const resize = () => { w = cv.width = innerWidth; h = cv.height = innerHeight; };
+    resize();
+    addEventListener('resize', resize);
+    for (let i = 0; i < Math.min(90, w / 10); i++) flakes.push(flake(Math.random() * h));
+    snowBurst = () => { for (let i = 0; i < 160; i++) flakes.push(flake(-Math.random() * h * .7, true)); };
+    let last = performance.now();
+    requestAnimationFrame(function tick(t) {
+      const dt = Math.min(.05, Math.max(0, (t - last) / 1000)); last = t;
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(255,255,255,.7)';
+      for (const f of flakes) {
+        f.y += f.v * dt; f.x += Math.sin(t / 1400 + f.p) * 12 * dt;
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.3); ctx.fill();
+      }
+      flakes = flakes.filter((f) => !f.once || f.y < h);
+      for (const f of flakes) if (f.y > h + 4) { f.y = -4; f.x = Math.random() * w; }
+      requestAnimationFrame(tick);
+    });
+  })();
+
+  // --- Подбор размера текста, чтобы фраза помещалась в клетку ---
+  const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  const measure = document.createElement('canvas').getContext('2d');
+
+  function wrapText(text, width, breakWords) {
+    const fits = (t) => measure.measureText(t).width <= width;
+    const lines = [];
+    let line = '';
+    for (let word of text.split(/\s+/)) {
+      if (line && fits(`${line} ${word}`)) { line += ` ${word}`; continue; }
+      if (line) lines.push(line);
+      while (!fits(word)) {
+        if (!breakWords) return null;
+        let n = word.length - 1;
+        while (n > 1 && !fits(word.slice(0, n))) n--;
+        if (n < 1) break;
+        lines.push(word.slice(0, n)); word = word.slice(n);
+      }
+      line = word;
+    }
+    return [...lines, line];
+  }
+
+  // Сначала уменьшаем шрифт, и только если не помогло — рвём слова
+  function fitText(text, box, max, min) {
+    for (const [breakWords, low] of [[false, min], [true, 5]]) {
+      for (let size = breakWords ? min : max; size >= low; size -= .5) {
+        measure.font = `500 ${size}px ${FONT}`;
+        const lines = wrapText(text, box, breakWords);
+        if (lines && lines.length * size * 1.15 <= box) return { size, lines };
+      }
+    }
+    return { size: 5, lines: wrapText(text, box, true) };
+  }
+
+  function fitCells() {
+    if (!state || board.hidden) return;
+    const box = (grid.firstChild.clientWidth || 100) * .88 - 1;
+    [...grid.children].forEach((el, i) => {
+      if (state.cells[i] === FREE) return;
+      const { size, lines } = fitText(state.cells[i], box, 20, 8);
+      el.style.font = `500 ${size}px/1.15 ${FONT}`;
+      el.firstChild.style.whiteSpace = 'pre';
+      el.firstChild.textContent = lines.join('\n');
+    });
+  }
+
+  // --- Карточка как картинка ---
+  function drawCard() {
+    const { cols, rows, cells, marked } = state;
+    const CELL = 200, GAP = 10, PAD = 50, TOP = 210;
+    const gw = cols * CELL + (cols - 1) * GAP, gh = rows * CELL + (rows - 1) * GAP;
+    const W = Math.max(700, gw + PAD * 2), H = TOP + gh + PAD;
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d');
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, COLORS.bg); bg.addColorStop(1, COLORS.bg2);
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(255,255,255,.5)';
+    for (let i = 0; i < W * H / 9000; i++) {
+      ctx.beginPath(); ctx.arc(Math.random() * W, Math.random() * H, 1 + Math.random() * 3, 0, 6.3); ctx.fill();
+    }
+    // Гирлянда: целое число повторов на всю ширину
+    const n = Math.round(W / 220), k = W / n / 160;
+    for (let i = 0; i < n; i++) {
+      ctx.save(); ctx.scale(k, k); ctx.translate(i * 160, 0);
+      ctx.strokeStyle = '#5f8a72'; ctx.lineWidth = 2; ctx.stroke(new Path2D(WIRE));
+      for (const b of BULBS) { ctx.fillStyle = ctx.shadowColor = b[2]; ctx.shadowBlur = 14; ctx.fill(new Path2D(bulbPath(b))); }
+      ctx.restore();
+    }
+    const wins = new Set(winningLines(cols, rows, marked).flat());
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = COLORS.text; ctx.font = '700 60px Georgia, "Times New Roman", serif';
+    ctx.fillText(wins.size ? 'БИНГО!' : 'Новогоднее бинго', W / 2, 108);
+    ctx.fillStyle = COLORS.gold; ctx.font = `500 30px ${FONT}`;
+    ctx.fillText(GREETING, W / 2, 164);
+
+    cells.forEach((text, i) => {
+      const x = (W - gw) / 2 + (i % cols) * (CELL + GAP), y = TOP + Math.floor(i / cols) * (CELL + GAP);
+      const free = text === FREE, win = wins.has(i);
+      const box = new Path2D(), R = 18;
+      box.moveTo(x + R, y);
+      box.arcTo(x + CELL, y, x + CELL, y + CELL, R); box.arcTo(x + CELL, y + CELL, x, y + CELL, R);
+      box.arcTo(x, y + CELL, x, y, R); box.arcTo(x, y, x + CELL, y, R); box.closePath();
+      ctx.fillStyle = free ? COLORS.green : win ? COLORS.gold : marked[i] ? COLORS.red : COLORS.card;
+      ctx.fill(box);
+      if (free && win) { ctx.strokeStyle = COLORS.gold; ctx.lineWidth = 5; ctx.stroke(box); }
+      if (marked[i]) {
+        ctx.save();
+        ctx.translate(x + CELL * .08, y + CELL * .08); ctx.scale(CELL * .84 / 64, CELL * .84 / 64);
+        if (free) for (const [c, d] of TREE) { ctx.fillStyle = c; ctx.fill(new Path2D(d)); }
+        else { ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.stroke(new Path2D(FLAKE)); }
+        ctx.restore();
+      }
+      if (free) return;
+      const { size, lines } = fitText(text, CELL * .88, 27, 16);
+      ctx.fillStyle = marked[i] && !win ? '#fff' : COLORS.ink;
+      ctx.font = `500 ${size}px ${FONT}`;
+      lines.forEach((l, j) => ctx.fillText(l, x + CELL / 2, y + CELL / 2 + (j - (lines.length - 1) / 2) * size * 1.15));
+    });
+    return cv;
+  }
+
+  const cardBlob = () => new Promise((ok, fail) =>
+    drawCard().toBlob((b) => (b ? ok(b) : fail(new Error('Не удалось создать картинку'))), 'image/png'));
+
+  function download(blob) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'bingo.png';
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
 
   const clampSize = (v) => Math.min(10, Math.max(2, parseInt(v, 10) || 5));
   // «5x7» → столбцы и строки; старый формат «5» → 5×5
@@ -280,8 +459,6 @@
   function render() {
     const { cols, rows, cells, marked } = state;
     grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
-    // размер шрифта подстраиваем под размер сетки
-    grid.style.setProperty('--fs', `${Math.max(10, 26 - cols * 2.2)}px`);
     const wins = new Set(winningLines(cols, rows, marked).flat());
     grid.replaceChildren(...cells.map((text, i) => {
       const el = document.createElement('div');
@@ -291,14 +468,16 @@
       el.classList.toggle('win', wins.has(i));
       el.dataset.i = i;
       const span = document.createElement('span');
-      span.textContent = text;
+      if (text === FREE) { el.setAttribute('role', 'img'); el.setAttribute('aria-label', 'Свободная клетка'); }
+      else span.textContent = text;
       el.appendChild(span);
       return el;
     }));
     const hadBingo = banner.classList.contains('show');
     banner.classList.toggle('show', wins.size > 0);
-    if (wins.size > 0 && !hadBingo) banner.style.animation = 'none', banner.offsetHeight, banner.style.animation = '';
+    if (wins.size > 0 && !hadBingo) snowBurst();
     board.hidden = false;
+    fitCells();
   }
 
   function save() {
@@ -395,6 +574,39 @@
 
   $('cardLinkBtn').addEventListener('click', () =>
     copyLink(`${pageUrl()}#card=${encodeCard(state)}`, 'Ссылка скопирована — по ней откроется именно эта карточка, без ваших отметок.'));
+
+  $('copyImgBtn').addEventListener('click', async () => {
+    const blob = cardBlob();
+    try {
+      // Safari требует передать промис сразу, внутри клика
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      setStatus('Картинка скопирована — вставьте её в чат.');
+    } catch {
+      try {
+        download(await blob);
+        setStatus('Браузер не дал скопировать картинку, поэтому она скачана файлом bingo.png.');
+      } catch (err) { setStatus(err.message, true); }
+    }
+  });
+
+  // На телефоне вместо скачивания — системное меню «Поделиться»
+  const canShare = matchMedia('(pointer: coarse)').matches && !!navigator.canShare
+    && navigator.canShare({ files: [new File([''], 'bingo.png', { type: 'image/png' })] });
+  if (canShare) $('fileBtn').textContent = 'Отправить картинку';
+
+  $('fileBtn').addEventListener('click', async () => {
+    try {
+      const blob = await cardBlob();
+      if (canShare) {
+        try { await navigator.share({ files: [new File([blob], 'bingo.png', { type: 'image/png' })] }); return; }
+        catch (err) { if (err.name === 'AbortError') return; }
+      }
+      download(blob);
+      setStatus('Картинка скачана файлом bingo.png.');
+    } catch (err) { setStatus(err.message, true); }
+  });
+
+  window.addEventListener('resize', fitCells);
 
   $('ownBtn').addEventListener('click', () => { location.href = pageUrl() + '?'; });
 
